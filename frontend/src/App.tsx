@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getHealth, type Health } from './api';
 import { socket } from './socket';
+import { UploadPanel } from './upload/UploadPanel';
 
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null);
@@ -41,7 +42,8 @@ export default function App() {
           {connected && <> · {clients} session(s) online</>}
         </p>
       </section>
-      {/* TODO: <UploadPanel />, <RecordsTable />, <ConflictPanel /> */}
+      <UploadPanel />
+      {/* TODO: <RecordsTable />, <ConflictPanel /> */}
     </main>
   );
 }

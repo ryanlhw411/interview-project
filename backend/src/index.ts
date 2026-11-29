@@ -1,19 +1,16 @@
-import { createServer } from 'http';
-import { createApp } from './app';
-import { pool } from './db';
-import { createSocketServer } from './socket';
+import { createPool } from './db';
+import { createAppServer } from './server';
 
 const port = Number(process.env.PORT ?? 3000);
-
-const app = createApp({ db: pool });
-const httpServer = createServer(app);
-createSocketServer(httpServer);
+const pool = createPool();
+const { httpServer, io } = createAppServer(pool);
 
 httpServer.listen(port, () => {
   console.log(`Backend listening on http://localhost:${port}`);
 });
 
 const shutdown = () => {
+  io.close();
   httpServer.close(() => {
     pool.end().finally(() => process.exit(0));
   });

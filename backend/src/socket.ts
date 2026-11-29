@@ -1,13 +1,6 @@
 import type { Server as HttpServer } from 'http';
 import { Server } from 'socket.io';
-
-/**
- * Events the server pushes to every connected browser.
- * Filled in as features are added (upload progress, conflicts, record updates).
- */
-export interface ServerToClientEvents {
-  'clients:count': (count: number) => void;
-}
+import type { Emit, ServerToClientEvents } from './events';
 
 export type IO = Server<Record<string, never>, ServerToClientEvents>;
 
@@ -22,4 +15,11 @@ export function createSocketServer(httpServer: HttpServer): IO {
   });
 
   return io;
+}
+
+/** Broadcasts to every connected browser. */
+export function broadcaster(io: IO): Emit {
+  return (event, ...args) => {
+    io.emit(event, ...args);
+  };
 }

@@ -25,12 +25,16 @@ CREATE TABLE IF NOT EXISTS uploads (
   id          SERIAL PRIMARY KEY,
   filename    TEXT NOT NULL,
   status      TEXT NOT NULL DEFAULT 'processing', -- processing | completed | failed
-  total_rows  INTEGER NOT NULL DEFAULT 0,
-  inserted    INTEGER NOT NULL DEFAULT 0,
-  unchanged   INTEGER NOT NULL DEFAULT 0,
-  conflicts   INTEGER NOT NULL DEFAULT 0,
-  invalid     INTEGER NOT NULL DEFAULT 0,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+  total_rows  INTEGER NOT NULL DEFAULT 0,  -- data rows in the file (valid + invalid)
+  valid_rows  INTEGER NOT NULL DEFAULT 0,  -- rows that passed validation and will be processed
+  processed   INTEGER NOT NULL DEFAULT 0,  -- valid rows processed so far (drives the progress bar)
+  inserted    INTEGER NOT NULL DEFAULT 0,  -- new ids added
+  unchanged   INTEGER NOT NULL DEFAULT 0,  -- id existed with identical data
+  conflicts   INTEGER NOT NULL DEFAULT 0,  -- id existed with different data
+  invalid     INTEGER NOT NULL DEFAULT 0,  -- rows rejected by validation
+  errors      JSONB   NOT NULL DEFAULT '[]', -- first N validation errors: [{line, field, message}]
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at TIMESTAMPTZ
 );
 
 -- An incoming row whose id already exists with different data.
