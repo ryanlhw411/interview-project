@@ -17,6 +17,8 @@ docker compose up --build
 - App: http://localhost:8080
 - API health check: http://localhost:3000/api/health
 
+Sample data to upload: [`sample/data.csv`](sample/data.csv) (the assessment's file: 500 rows, ids 1–500).
+
 To reset the database (wipe all data). Also needed after `backend/db/init.sql` changes,
 because Postgres only runs that file when the database is first created:
 
@@ -87,6 +89,7 @@ frontend/
   src/api.ts               HTTP helpers (XHR for upload progress)
   src/socket.ts            Socket.IO client
   nginx.conf               Serves the built app and proxies /api + /socket.io to the backend
+sample/data.csv            Sample data provided with the assessment
 docker-compose.yml
 ```
 
