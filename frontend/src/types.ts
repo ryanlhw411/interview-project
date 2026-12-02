@@ -23,6 +23,32 @@ export interface UploadStatus {
   createdAt: string;
 }
 
+export interface RecordRow {
+  id: number;
+  postId: number;
+  name: string;
+  email: string;
+  body: string;
+  version: number;
+  updatedAt: string;
+  pendingConflicts: number;
+}
+
+export interface RecordPage {
+  items: RecordRow[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  q: string;
+}
+
+export interface ListParams {
+  page: number;
+  pageSize: number;
+  q: string;
+}
+
 export interface UploadProgress {
   uploadId: number;
   processed: number;

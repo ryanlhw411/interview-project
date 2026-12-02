@@ -28,7 +28,8 @@ function setup(service: Partial<UploadService> = {}, maxUploadBytes?: number) {
     ...service,
   };
   const db = { query: async () => ({ rows: [] }) } as unknown as Db;
-  return { app: createApp({ db, uploads, maxUploadBytes }), uploads };
+  const records = { list: vi.fn() };
+  return { app: createApp({ db, uploads, records, maxUploadBytes }), uploads };
 }
 
 const csv = Buffer.from('postId,id,name,email,body\n1,1,n,a@b.com,x');

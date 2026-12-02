@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getHealth, type Health } from './api';
 import { socket } from './socket';
+import { RecordsTable } from './records/RecordsTable';
 import { UploadPanel } from './upload/UploadPanel';
 
 export default function App() {
@@ -43,7 +44,8 @@ export default function App() {
         </p>
       </section>
       <UploadPanel />
-      {/* TODO: <RecordsTable />, <ConflictPanel /> */}
+      {/* TODO: <ConflictPanel /> */}
+      <RecordsTable />
     </main>
   );
 }

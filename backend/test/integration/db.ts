@@ -21,7 +21,7 @@ export async function createTestPool(): Promise<Pool> {
     await admin.connect();
   } catch (err) {
     throw new Error(
-      `Cannot reach Postgres for integration tests (${(err as Error).message}). ` +
+      `Cannot reach Postgres for integration tests (${(err as Error).message || (err as { code?: string }).code}). ` +
         'Start it with: docker compose up -d db',
     );
   }

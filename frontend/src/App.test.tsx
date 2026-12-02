@@ -2,9 +2,10 @@ import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
-vi.mock('./socket', () => ({
-  socket: { on: vi.fn(), off: vi.fn(), connect: vi.fn(), disconnect: vi.fn() },
-}));
+vi.mock('./socket', () => import('./test/fakeSocket'));
+// The panels have their own tests; here we only check the status bar.
+vi.mock('./upload/UploadPanel', () => ({ UploadPanel: () => null }));
+vi.mock('./records/RecordsTable', () => ({ RecordsTable: () => null }));
 
 afterEach(() => vi.unstubAllGlobals());
 

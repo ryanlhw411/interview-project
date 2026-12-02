@@ -1,4 +1,4 @@
-import type { UploadStatus } from './types';
+import type { ListParams, RecordPage, UploadStatus } from './types';
 
 export interface Health {
   status: 'ok' | 'degraded';
@@ -46,6 +46,25 @@ export function uploadCsv(file: File, onProgress: (fraction: number) => void): P
     form.append('file', file);
     xhr.send(form);
   });
+}
+
+/**
+ * Loads one page of records. `signal` lets the caller cancel the request when
+ * the user has already moved on (typed more, changed page).
+ */
+export async function listRecords(params: ListParams, signal?: AbortSignal): Promise<RecordPage> {
+  const query = new URLSearchParams({
+    page: String(params.page),
+    pageSize: String(params.pageSize),
+  });
+  if (params.q) query.set('q', params.q);
+
+  const res = await fetch(`/api/records?${query}`, { signal });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error ?? `Could not load records (HTTP ${res.status}).`);
+  }
+  return res.json();
 }
 
 export async function getUpload(uploadId: number): Promise<UploadStatus> {

@@ -66,6 +66,7 @@ cd frontend && npm test
 | GET | `/api/health` | `200` if the backend and database are up, `503` if the database is down |
 | POST | `/api/uploads` | Multipart form with the CSV in field `file`. `202` + upload status when accepted; `400` unusable file (empty, bad header, not CSV), `413` too large (>10 MB), `415` not `.csv` |
 | GET | `/api/uploads/:id` | Current status and counts of an upload |
+| GET | `/api/records?page=1&pageSize=20&q=` | One page of records in id order. `pageSize` 1–100 (default 20). `q` searches name, email and body (case-insensitive, partial match), and id/postId when it's a number. Returns `items`, `page`, `pageSize`, `total`, `totalPages`. `400` for invalid parameters. |
 
 Socket.IO events (server → all browsers): `upload:progress`, `upload:finished`, `records:changed`, `conflicts:changed`, `clients:count`.
 
@@ -81,11 +82,14 @@ backend/
   src/csv/validate.ts      Per-row validation (row-level errors)
   src/uploads/service.ts   Saves rows in batches; detects unchanged rows and conflicts
   src/records/types.ts     Record type + field comparison
+  src/records/listQuery.ts Validates ?page=&pageSize=&q=
+  src/records/list.ts      Paged + searched records query
   src/events.ts            Socket.IO event types
   test/                    Unit + API tests;  test/integration/  real-Postgres tests
 frontend/
   src/App.tsx              Root component
   src/upload/              Upload panel (progress, summary, error table) + client-side checks
+  src/records/             Records table (search, paging, live refresh, highlighting)
   src/api.ts               HTTP helpers (XHR for upload progress)
   src/socket.ts            Socket.IO client
   nginx.conf               Serves the built app and proxies /api + /socket.io to the backend
@@ -117,5 +121,23 @@ docker-compose.yml
 - Existing `id`, different data → a *pending conflict* is saved with both versions; the stored record is **not** overwritten until a user chooses which version to keep. Uploading the same change again doesn't create a duplicate conflict.
 
 **Two uploads at the same time.** Rows are processed in `id` order and new rows are inserted with `INSERT … ON CONFLICT DO NOTHING`. If both uploads add the same new id, Postgres makes the second wait for the first, then the second sees the row exists and records a conflict instead of failing or overwriting. Existing rows are locked (`SELECT … FOR UPDATE`) while being compared. Processing in the same order in both uploads avoids deadlocks; if Postgres still reports one, the batch is retried. The integration tests run two overlapping uploads at once and check that every id is stored exactly once and every overlap becomes exactly one conflict.
+
+### Listing and searching
+
+**Paging on the server.** The browser asks for one page at a time (`LIMIT`/`OFFSET`, ordered by id), so the page stays fast however many records exist. The response includes the total and page count for the pagination controls. Jumping to any page is simple with offsets; for millions of rows, keyset paging (`WHERE id > last id seen`) would scale better.
+
+**Search.** One box searches name, email and body (case-insensitive, partial words), and a whole number also matches `id` or `postId` exactly, so typing `42` finds record 42. Trigram indexes (`pg_trgm`) keep "contains" searches fast. `%` and `_` typed by the user are escaped so they're matched literally rather than as wildcards, and all values are sent as query parameters (never pasted into SQL), so search text can't change the query.
+
+**Staying responsive while typing.**
+- *Debounce:* the search runs 300 ms after typing stops, so typing a word sends one request, not one per letter.
+- *Cancel stale requests:* each new request aborts the previous one, so a slow old response can never overwrite newer results.
+- *No flashing:* the previous results stay visible (dimmed) while the next page loads.
+- *Small screens:* below 700 px wide, each row becomes a card instead of a wide table.
+
+**Live updates.** When any tab's upload adds records or creates conflicts, every open tab reloads the page it's viewing (keeping its page and search). Records with pending conflicts get a badge. If the current page no longer exists, the table moves to the last page.
+
+**Line breaks in the sample data.** Bodies contain the two characters `\n`. They're stored exactly as uploaded and only shown as line breaks in the table.
+
+### Robustness
 
 **If saving fails partway,** batches already committed stay saved (each is consistent on its own), the upload is marked `failed`, and the UI says how many rows were processed. Re-uploading is safe: rows already saved come back as *unchanged*.

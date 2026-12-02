@@ -1,6 +1,7 @@
 import { createServer } from 'http';
 import type { Pool } from 'pg';
 import { createApp } from './app';
+import { listRecords } from './records/list';
 import { broadcaster, createSocketServer } from './socket';
 import { createUploadService, type UploadService } from './uploads/service';
 
@@ -21,6 +22,7 @@ export function createAppServer(pool: Pool) {
       accept: (filename, content) => uploads!.accept(filename, content),
       get: (id) => uploads!.get(id),
     },
+    records: { list: (params) => listRecords(pool, params) },
   });
 
   const httpServer = createServer(app);

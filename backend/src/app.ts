@@ -3,14 +3,21 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import multer from 'multer';
 import { CsvFileError } from './csv/parse';
 import type { Db } from './db';
+import type { RecordPage } from './records/list';
+import { parseListQuery, type ListParams } from './records/listQuery';
 import type { UploadService } from './uploads/service';
 
 /** Largest CSV accepted. Keep in sync with MAX_UPLOAD_BYTES in the frontend and nginx.conf. */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
+export interface RecordsService {
+  list(params: ListParams): Promise<RecordPage>;
+}
+
 export interface AppDeps {
   db: Db;
   uploads: UploadService;
+  records: RecordsService;
   maxUploadBytes?: number;
 }
 
@@ -18,7 +25,7 @@ export interface AppDeps {
  * Builds the Express app. Dependencies are passed in (instead of imported)
  * so tests can supply fakes.
  */
-export function createApp({ db, uploads, maxUploadBytes = MAX_UPLOAD_BYTES }: AppDeps) {
+export function createApp({ db, uploads, records, maxUploadBytes = MAX_UPLOAD_BYTES }: AppDeps) {
   const app = express();
   app.use(cors());
   app.use(express.json());
@@ -75,6 +82,17 @@ export function createApp({ db, uploads, maxUploadBytes = MAX_UPLOAD_BYTES }: Ap
       const upload = await uploads.get(id);
       if (!upload) return res.status(404).json({ error: `Upload ${id} not found.` });
       res.json(upload);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // GET /api/records?page=1&pageSize=20&q=search
+  app.get('/api/records', async (req, res, next) => {
+    const parsed = parseListQuery(req.query as Record<string, unknown>);
+    if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+    try {
+      res.json(await records.list(parsed.params));
     } catch (e) {
       next(e);
     }
