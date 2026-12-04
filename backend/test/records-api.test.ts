@@ -28,7 +28,8 @@ const page: RecordPage = {
 function setup(list: () => Promise<RecordPage> = async () => page) {
   const records = { list: vi.fn(list) };
   const db = { query: async () => ({ rows: [] }) } as unknown as Db;
-  return { app: createApp({ db, uploads: {} as UploadService, records }), records };
+  const conflicts = { list: vi.fn(), resolve: vi.fn() };
+  return { app: createApp({ db, uploads: {} as UploadService, records, conflicts }), records };
 }
 
 describe('GET /api/records', () => {

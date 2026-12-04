@@ -1,6 +1,9 @@
 import { createServer } from 'http';
 import type { Pool } from 'pg';
 import { createApp } from './app';
+import { listPendingConflicts } from './conflicts/list';
+import { resolveConflict } from './conflicts/resolve';
+import type { Emit } from './events';
 import { listRecords } from './records/list';
 import { broadcaster, createSocketServer } from './socket';
 import { createUploadService, type UploadService } from './uploads/service';
@@ -13,9 +16,11 @@ import { createUploadService, type UploadService } from './uploads/service';
  * (Adding Express afterwards makes both answer /socket.io requests and crashes the server.)
  */
 export function createAppServer(pool: Pool) {
-  // The upload service needs `emit`, which needs `io`, which needs the server,
-  // so routes call it through this small forwarder that is filled in below.
+  // Services that broadcast need `emit`, which needs `io`, which needs the server.
+  // So routes call them through these small forwarders, filled in below.
   let uploads: UploadService | undefined;
+  let emit: Emit = () => {};
+
   const app = createApp({
     db: pool,
     uploads: {
@@ -23,11 +28,16 @@ export function createAppServer(pool: Pool) {
       get: (id) => uploads!.get(id),
     },
     records: { list: (params) => listRecords(pool, params) },
+    conflicts: {
+      list: () => listPendingConflicts(pool),
+      resolve: (conflictId, keep) => resolveConflict(pool, emit, conflictId, keep),
+    },
   });
 
   const httpServer = createServer(app);
   const io = createSocketServer(httpServer);
-  uploads = createUploadService(pool, broadcaster(io));
+  emit = broadcaster(io);
+  uploads = createUploadService(pool, emit);
 
   return { httpServer, io };
 }

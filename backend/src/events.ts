@@ -33,10 +33,12 @@ export interface ServerToClientEvents {
   'clients:count': (count: number) => void;
   'upload:progress': (progress: UploadProgress) => void;
   'upload:finished': (upload: UploadStatus) => void;
-  /** Records were added; lists should refresh. */
-  'records:changed': (payload: { uploadId: number }) => void;
-  /** New conflicts need review. */
-  'conflicts:changed': (payload: { uploadId: number }) => void;
+  /** Records were added or changed; lists should refresh. */
+  'records:changed': (payload: { uploadId?: number }) => void;
+  /** The list of pending conflicts changed (new ones, or one was resolved/refreshed). */
+  'conflicts:changed': (payload: { uploadId?: number }) => void;
+  /** A conflict was resolved, so other tabs can say "resolved by someone else". */
+  'conflict:resolved': (payload: { conflictId: number; recordId: number; status: 'kept_existing' | 'kept_incoming' }) => void;
 }
 
 /** A function that broadcasts one event. The real one wraps io.emit; tests pass a recorder. */
