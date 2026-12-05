@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../src/csv/parse';
 import { validateRows } from '../src/csv/validate';
 
-// The sample file provided with the assessment (sample/data.csv).
 const sample = readFileSync(join(__dirname, '..', '..', 'sample', 'data.csv'));
 
 describe('assessment sample data.csv', () => {
@@ -35,7 +34,6 @@ describe('assessment sample data.csv', () => {
       name: 'id labore ex et quam laborum',
       email: 'Eliseo@gardner.biz',
     });
-    // The body contains literal "\n" sequences (backslash + n), kept as-is.
     expect(first.body.startsWith('laudantium enim quasi est quidem magnam voluptate ipsam eos\\ntempora')).toBe(true);
   });
 });

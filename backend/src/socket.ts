@@ -17,7 +17,6 @@ export function createSocketServer(httpServer: HttpServer): IO {
   return io;
 }
 
-/** Broadcasts to every connected browser. */
 export function broadcaster(io: IO): Emit {
   return (event, ...args) => {
     io.emit(event, ...args);

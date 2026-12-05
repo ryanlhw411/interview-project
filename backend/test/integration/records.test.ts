@@ -39,7 +39,6 @@ beforeEach(async () => {
 describe('listRecords (real Postgres)', () => {
   describe('paging', () => {
     beforeEach(async () => {
-      // Inserted out of order to prove results are sorted by id.
       await insert([...range(26, 45), ...range(1, 25)].map((id) => record(id)));
     });
 
@@ -136,8 +135,8 @@ describe('listRecords (real Postgres)', () => {
 
     it('matches a whole number against id and postId exactly', async () => {
       expect(ids(await list(1, 20, '42'))).toEqual([42]);
-      expect(ids(await list(1, 20, '9'))).toEqual([42]); // postId 9
-      expect(ids(await list(1, 20, '2'))).toEqual([2, 4, 5]); // id 2, postId 2
+      expect(ids(await list(1, 20, '9'))).toEqual([42]);
+      expect(ids(await list(1, 20, '2'))).toEqual([2, 4, 5]);
     });
 
     it('does not fail on a number too large for an id', async () => {

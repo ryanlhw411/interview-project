@@ -149,8 +149,6 @@ table.errors td {
   border-bottom: 1px solid var(--border);
 }
 
-/* ---- Records list ---- */
-
 .records-header {
   display: flex;
   flex-wrap: wrap;
@@ -219,9 +217,9 @@ table.records td:first-child {
 }
 
 .body-cell {
-  white-space: pre-line; /* show line breaks in the body */
+  white-space: pre-line;
   display: -webkit-box;
-  -webkit-line-clamp: 3; /* long bodies: first 3 lines */
+  -webkit-line-clamp: 3;
   line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -267,7 +265,6 @@ mark {
   font: inherit;
 }
 
-/* Phones: show each record as a card instead of a wide table. */
 @media (max-width: 700px) {
   table.records thead {
     display: none;
@@ -309,8 +306,6 @@ mark {
     margin-left: 0;
   }
 }
-
-/* ---- Conflicts ---- */
 
 :root {
   --warn-fg: #7d4e00;
@@ -421,7 +416,6 @@ table.diff td.new {
   font-size: 0.9rem;
 }
 
-/* Phones: stack Current above Incoming for each field. */
 @media (max-width: 700px) {
   table.diff {
     table-layout: auto;

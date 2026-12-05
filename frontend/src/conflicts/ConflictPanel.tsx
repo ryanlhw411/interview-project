@@ -11,7 +11,6 @@ import {
   type ResolvedStatus,
 } from '../types';
 
-/** How many conflicts to show before "Show more". */
 export const PAGE = 10;
 
 const FIELD_LABELS: Record<ComparedField, string> = {
@@ -33,17 +32,11 @@ export function ConflictPanel() {
   const [conflicts, setConflicts] = useState<ConflictView[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
-  // Conflicts with a request in flight (their buttons are disabled).
   const [busy, setBusy] = useState<Set<number>>(new Set());
-  // A message shown on one conflict card (e.g. "this changed, choose again").
   const [cardNotes, setCardNotes] = useState<Map<number, Note>>(new Map());
-  // Recent activity shown at the top of the panel, newest first.
   const [activity, setActivity] = useState<Note[]>([]);
 
-  // Conflicts this tab resolved. The server broadcasts conflict:resolved to every tab
-  // (including this one), so this tells "I did it" apart from "another tab did it".
   const resolvedHere = useRef(new Set<number>());
-  // Only the newest list request may update the screen.
   const latestLoad = useRef(0);
   const conflictsRef = useRef<ConflictView[] | null>(null);
   conflictsRef.current = conflicts;
@@ -74,9 +67,7 @@ export function ConflictPanel() {
   useEffect(() => {
     load();
 
-    // Another tab's upload created conflicts, or a conflict was resolved/refreshed: reload.
     const onChanged = () => load();
-    // Show who resolved what straight away, without waiting for the reload.
     const onResolved = (event: ConflictResolvedEvent) => {
       if (resolvedHere.current.has(event.conflictId)) return;
       const wasShown = conflictsRef.current?.some((c) => c.conflictId === event.conflictId);
@@ -88,7 +79,6 @@ export function ConflictPanel() {
         });
       }
     };
-    // After a reconnect we may have missed events, so reload.
     const onConnect = () => load();
 
     socket.on('conflicts:changed', onChanged);
@@ -115,7 +105,6 @@ export function ConflictPanel() {
           addActivity({ tone: 'success', text: `Record #${outcome.recordId}: kept ${choice(outcome.status)}.` });
           break;
         case 'already_resolved':
-          // Another tab won the race. Nothing was changed by this click.
           resolvedHere.current.delete(id);
           removeConflict(id);
           addActivity({
@@ -124,8 +113,6 @@ export function ConflictPanel() {
           });
           break;
         case 'stale':
-          // The record changed since this conflict was found. Show the refreshed
-          // comparison and let the user decide again with the real current data.
           resolvedHere.current.delete(id);
           setConflicts((prev) => prev?.map((c) => (c.conflictId === id ? outcome.conflict : c)) ?? prev);
           setCardNote(id, {
@@ -208,8 +195,6 @@ interface CardProps {
 function ConflictCard({ conflict: c, busy, note, onResolve }: CardProps) {
   const changed = new Set(c.changedFields);
   const headingId = `conflict-${c.conflictId}`;
-  // The list query compares the version saved with the conflict to the record's
-  // version now. If they differ, the "Current" column is out of date.
   const outdated = c.currentVersion !== c.existingVersion;
 
   return (
@@ -289,7 +274,6 @@ function ConflictCard({ conflict: c, busy, note, onResolve }: CardProps) {
   );
 }
 
-/** Bodies store line breaks as the two characters "\n"; show them as real line breaks. */
 function show(field: ComparedField, value: string | number) {
   return field === 'body' ? displayBody(String(value)) : String(value);
 }

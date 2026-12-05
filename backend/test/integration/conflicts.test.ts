@@ -48,7 +48,6 @@ beforeEach(async () => {
   await resetTables(pool);
   sent = [];
   uploads = createUploadService(pool, emit, 10);
-  // Start every test with records 1-5 saved, then clear the events that caused.
   await upload(range(1, 5).map((id) => record(id)), 'original.csv');
   sent = [];
 });
@@ -165,7 +164,6 @@ describe('resolveConflict (real Postgres)', () => {
     expect(winner).toBeDefined();
     expect(loser).toMatchObject({ status: winner!.kind === 'resolved' ? winner!.status : '' });
 
-    // The record matches whatever the winner chose, and was changed at most once.
     const expected = winner!.kind === 'resolved' && winner!.status === 'kept_incoming'
       ? { name: 'incoming name', version: 2 }
       : { name: record(3).name, version: 1 };
@@ -186,7 +184,6 @@ describe('resolveConflict (real Postgres)', () => {
 
 describe('two conflicting uploads of the same record (the demo scenario)', () => {
   async function twoTabsUpload() {
-    // Tab A and Tab B upload different changes to record 3 at the same time.
     await Promise.all([
       upload([record(3, { name: 'from tab A' })], 'tab-a.csv'),
       upload([record(3, { name: 'from tab B' })], 'tab-b.csv'),
@@ -213,11 +210,9 @@ describe('two conflicting uploads of the same record (the demo scenario)', () =>
     sent = [];
     const result = await resolve(second.conflictId, 'incoming');
 
-    // The record still has the first choice; nothing was overwritten.
     expect(result.kind).toBe('stale');
     expect(await storedRecord(3)).toMatchObject({ name: first.incoming.name, version: 2 });
 
-    // The comparison now shows the real current data.
     if (result.kind !== 'stale') throw new Error('expected stale');
     expect(result.conflict).toMatchObject({
       conflictId: second.conflictId,
@@ -229,7 +224,6 @@ describe('two conflicting uploads of the same record (the demo scenario)', () =>
     });
     expect(sent).toEqual([{ event: 'conflicts:changed', payload: {} }]);
 
-    // The refresh was saved, so the list shows it too.
     const { items } = await listPendingConflicts(pool);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ existing: { name: first.incoming.name }, existingVersion: 2 });
@@ -238,7 +232,7 @@ describe('two conflicting uploads of the same record (the demo scenario)', () =>
   it('after the refresh, the user can choose again and it applies', async () => {
     const [first, second] = await twoTabsUpload();
     await resolve(first.conflictId, 'incoming');
-    await resolve(second.conflictId, 'incoming'); // stale + refresh
+    await resolve(second.conflictId, 'incoming');
 
     const result = await resolve(second.conflictId, 'incoming');
 
@@ -260,7 +254,6 @@ describe('two conflicting uploads of the same record (the demo scenario)', () =>
 
     const results = await Promise.all([resolve(first.conflictId, 'incoming'), resolve(second.conflictId, 'incoming')]);
 
-    // One applies; the other waited for the record lock, then saw a newer version.
     expect(results.map((r) => r.kind).sort()).toEqual(['resolved', 'stale']);
     expect((await storedRecord(3)).version).toBe(2);
   });
@@ -275,7 +268,6 @@ describe('database rules (CHECK constraints)', () => {
 
   it('keeps resolved_at in step with the status', async () => {
     await upload([record(3, { name: 'changed' })], 'tab-b.csv');
-    // Resolved without a time, or pending with a time: both refused.
     await expect(pool.query(`UPDATE conflicts SET status = 'kept_existing'`)).rejects.toThrow(/conflicts_resolved_at_matches_status/);
     await expect(pool.query(`UPDATE conflicts SET resolved_at = now()`)).rejects.toThrow(/conflicts_resolved_at_matches_status/);
   });

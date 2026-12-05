@@ -8,7 +8,6 @@ import { ConflictPanel } from './ConflictPanel';
 vi.mock('../api', () => ({ listConflicts: vi.fn(), resolveConflict: vi.fn() }));
 vi.mock('../socket', () => import('../test/fakeSocket'));
 
-/** A pending conflict on `recordId` where only the name differs (unless overridden). */
 function conflict(conflictId: number, recordId: number, overrides: Partial<ConflictView> = {}): ConflictView {
   return {
     conflictId,
@@ -25,12 +24,10 @@ function conflict(conflictId: number, recordId: number, overrides: Partial<Confl
   };
 }
 
-/** Makes the fake server return these conflicts. */
 function serverHas(...items: ConflictView[]) {
   vi.mocked(listConflicts).mockResolvedValue({ items, total: items.length });
 }
 
-/** Finds a conflict card by its heading, e.g. card(3) for "Record #3". */
 const card = (recordId: number) => screen.getByRole('article', { name: `Record #${recordId}` });
 const queryCard = (recordId: number) => screen.queryByRole('article', { name: `Record #${recordId}` });
 const button = (name: RegExp) => screen.getByRole('button', { name });
@@ -60,7 +57,6 @@ describe('ConflictPanel: showing conflicts', () => {
     expect(within(nameRow).getByText('old name')).toHaveClass('old');
     expect(within(nameRow).getByText('new name')).toHaveClass('new');
 
-    // Unchanged fields are shown but not marked.
     const emailRow = within(c).getByRole('row', { name: /Email/ });
     expect(within(emailRow).queryByText('changed')).not.toBeInTheDocument();
   });
@@ -166,7 +162,6 @@ describe('ConflictPanel: resolving', () => {
 
     fireEvent.click(button(/Use incoming/));
 
-    // The card stays, now comparing against the newest data, and the buttons work again.
     expect(await within(card(3)).findByText(/changed by someone else/)).toBeInTheDocument();
     expect(within(card(3)).getByText('name from tab A')).toBeInTheDocument();
     expect(within(card(3)).queryByText('old name')).not.toBeInTheDocument();
@@ -225,7 +220,6 @@ describe('ConflictPanel: live updates from other tabs', () => {
 
     fireEvent.click(button(/Use incoming/));
     await screen.findByText('Record #3: kept the incoming version.');
-    // The server broadcasts to every tab, including this one.
     serverSends('conflict:resolved', { conflictId: 7, recordId: 3, status: 'kept_incoming' });
 
     expect(screen.queryByText(/another session/)).not.toBeInTheDocument();
@@ -260,7 +254,6 @@ describe('ConflictPanel: live updates from other tabs', () => {
     render(<ConflictPanel />);
     await screen.findByRole('article', { name: 'Record #3' });
 
-    // First reload is slow and returns old data; second is fast and returns new data.
     let finishSlow!: (list: { items: ConflictView[]; total: number }) => void;
     vi.mocked(listConflicts)
       .mockReturnValueOnce(new Promise((resolve) => (finishSlow = resolve)))

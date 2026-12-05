@@ -20,7 +20,6 @@ const row = (id: number, overrides: Partial<RecordRow> = {}): RecordRow => ({
   ...overrides,
 });
 
-/** A fake server holding `total` records (ids 1..total) that supports paging and name search. */
 function fakeServer(total: number) {
   const all = Array.from({ length: total }, (_, i) => row(i + 1));
   return async ({ page, pageSize, q }: ListParams): Promise<RecordPage> => {
@@ -100,7 +99,6 @@ describe('RecordsTable', () => {
     for (const text of ['n', 'na', 'nam', 'name 4']) fireEvent.change(input, { target: { value: text } });
 
     expect(await screen.findByText(/matching “name 4”/)).toBeInTheDocument();
-    // One request for the final text, not one per keystroke.
     expect(vi.mocked(listRecords).mock.calls.map((c) => c[0])).toEqual([{ page: 1, pageSize: 20, q: 'name 4' }]);
     expect(shownIds()).toEqual([4, 40, 41, 42, 43, 44, 45]);
   });
@@ -118,7 +116,7 @@ describe('RecordsTable', () => {
     await screen.findByText('Page 1 of 3');
     vi.mocked(listRecords).mockClear();
     fireEvent.change(screen.getByLabelText('Search records'), { target: { value: '   ' } });
-    await act(() => new Promise((r) => setTimeout(r, 400))); // longer than the search delay
+    await act(() => new Promise((r) => setTimeout(r, 400)));
     expect(listRecords).not.toHaveBeenCalled();
   });
 
@@ -147,14 +145,13 @@ describe('RecordsTable', () => {
     let finishSlow!: (page: RecordPage) => void;
     const server = fakeServer(45);
     vi.mocked(listRecords)
-      .mockImplementationOnce(() => new Promise((resolve) => (finishSlow = resolve))) // first load: slow
+      .mockImplementationOnce(() => new Promise((resolve) => (finishSlow = resolve)))
       .mockImplementation(server);
 
     render(<RecordsTable />);
     fireEvent.change(screen.getByLabelText('Search records'), { target: { value: 'name 7' } });
     expect(await screen.findByText(/matching “name 7”/)).toBeInTheDocument();
 
-    // The first (unfiltered) request finally finishes; it must be ignored.
     const stale = await server({ page: 1, pageSize: 20, q: '' });
     await act(async () => {
       finishSlow(stale);
@@ -170,7 +167,6 @@ describe('RecordsTable', () => {
     click(/Next/);
     await screen.findByText('Page 2 of 3');
 
-    // Another tab uploaded 10 more records.
     vi.mocked(listRecords).mockImplementation(fakeServer(55));
     serverSends('records:changed', { uploadId: 9 });
     expect(await screen.findByText('Showing 21–40 of 55 records')).toBeInTheDocument();

@@ -3,9 +3,6 @@ import type { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppServer } from '../src/server';
 
-// Starts the real HTTP server (Express + Socket.IO together) on a random port.
-// Guards against wiring mistakes where Express and Socket.IO both answer the
-// same request, which crashed the server in an earlier version.
 let base: string;
 let close: () => Promise<void>;
 
@@ -29,19 +26,16 @@ describe('HTTP server wiring', () => {
   });
 
   it('lets Socket.IO handle its own requests without Express interfering', async () => {
-    // Open a Socket.IO session using the HTTP long-polling transport.
     const open = await fetch(`${base}/socket.io/?EIO=4&transport=polling`);
     expect(open.status).toBe(200);
     const sid = JSON.parse((await open.text()).slice(1)).sid as string;
 
-    // Join the default namespace, then poll: both must succeed (no 404 from Express).
     const join = await fetch(`${base}/socket.io/?EIO=4&transport=polling&sid=${sid}`, { method: 'POST', body: '40' });
     expect(join.status).toBe(200);
     const poll = await fetch(`${base}/socket.io/?EIO=4&transport=polling&sid=${sid}`);
     expect(poll.status).toBe(200);
     expect(await poll.text()).toMatch(/^40/);
 
-    // And the server is still healthy afterwards.
     expect((await fetch(`${base}/api/health`)).status).toBe(200);
   });
 

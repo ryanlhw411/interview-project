@@ -9,27 +9,20 @@ export const PAGE_SIZES = [10, 20, 50, 100];
 export const SEARCH_DELAY_MS = 300;
 
 export function RecordsTable() {
-  // What the user is typing (updates on every keystroke)...
   const [search, setSearch] = useState('');
-  // ...and what we actually search for (only after typing pauses).
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DELAY_MS);
 
   const [params, setParams] = useState<ListParams>({ page: 1, pageSize: 20, q: '' });
   const [data, setData] = useState<RecordPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // Bumped when another tab changes the data, to reload the current page.
   const [reloadCount, setReloadCount] = useState(0);
 
-  // A new search starts again from page 1.
   useEffect(() => {
     setParams((p) => (p.q === debouncedSearch ? p : { ...p, q: debouncedSearch, page: 1 }));
   }, [debouncedSearch]);
 
-  // Load whenever the page, page size or search changes.
   useEffect(() => {
-    // Cancel this request if params change before it finishes, so a slow old
-    // response can never overwrite a newer one.
     const controller = new AbortController();
     setLoading(true);
 
@@ -38,7 +31,6 @@ export function RecordsTable() {
         if (controller.signal.aborted) return;
         setData(result);
         setError(null);
-        // The page we were on no longer exists (e.g. results shrank): go to the last page.
         if (params.page > result.totalPages) {
           setParams((p) => ({ ...p, page: result.totalPages }));
         }
@@ -54,8 +46,6 @@ export function RecordsTable() {
     return () => controller.abort();
   }, [params, reloadCount]);
 
-  // Live updates: when any tab's upload adds records or creates conflicts,
-  // reload the page being viewed (keeping the same page and search).
   useEffect(() => {
     const reload = () => setReloadCount((n) => n + 1);
     socket.on('records:changed', reload);
@@ -109,8 +99,6 @@ export function RecordsTable() {
       )}
 
       {data && data.items.length > 0 && (
-        // Keep showing the previous results (dimmed) while the next ones load,
-        // so the table doesn't flash empty on every keystroke or page change.
         <div className={loading ? 'table-wrap stale' : 'table-wrap'}>
           <table className="records">
             <thead>

@@ -17,7 +17,6 @@ const emit: Emit = (event, ...args) => {
   sent.push({ event, payload: args[0] });
 };
 
-/** Uploads records and waits for background processing to finish. */
 async function upload(records: RecordData[], filename = 'test.csv') {
   const { upload, done } = await service.accept(filename, csvOf(records));
   await done;
@@ -164,8 +163,6 @@ describe('upload processing (real Postgres)', () => {
   });
 
   it('handles two overlapping uploads at the same time without losing or duplicating data', async () => {
-    // A: ids 1-60 named "A"; B: ids 31-90 named "B" (reverse order in the file).
-    // Overlap 31-60: whichever upload writes an id first inserts it; the other gets a conflict.
     const a = range(1, 60).map((id) => record(id, { name: 'A' }));
     const b = range(31, 90).reverse().map((id) => record(id, { name: 'B' }));
 
@@ -176,11 +173,9 @@ describe('upload processing (real Postgres)', () => {
     expect(ra!.status).toBe('completed');
     expect(rb!.status).toBe('completed');
 
-    // Every id stored exactly once.
     const stored = await storedRecords();
     expect(stored.map((r) => r.id)).toEqual(range(1, 90));
 
-    // Each overlapping id was inserted by one upload and is a conflict for the other.
     expect(ra!.inserted + rb!.inserted).toBe(90);
     expect(ra!.conflicts + rb!.conflicts).toBe(30);
 
@@ -188,7 +183,6 @@ describe('upload processing (real Postgres)', () => {
     expect(conflicts.map((c) => c.record_id)).toEqual(range(31, 60));
     for (const c of conflicts) {
       const storedName = stored.find((r) => r.id === c.record_id).name;
-      // The conflict always compares what's stored against the other upload's version.
       expect(c.existing_data.name).toBe(storedName);
       expect(c.incoming_data.name).toBe(storedName === 'A' ? 'B' : 'A');
     }

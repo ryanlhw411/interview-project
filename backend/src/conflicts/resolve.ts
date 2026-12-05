@@ -4,11 +4,9 @@ import type { Emit } from '../events';
 import type { RecordData } from '../records/types';
 import { toConflictView, type ConflictView } from './list';
 
-/** Which version the user chose to keep. */
 export type Keep = 'existing' | 'incoming';
 export type ResolvedStatus = 'kept_existing' | 'kept_incoming';
 
-/** Every possible outcome. The route turns each one into an HTTP response. */
 export type ResolveResult =
   | {
       kind: 'resolved';
@@ -49,9 +47,6 @@ export async function resolveConflict(
   keep: Keep,
 ): Promise<ResolveResult> {
   const result = await withTransaction<ResolveResult>(pool, async (client) => {
-    // 1. Lock the conflict row. If two people click at the same moment, the
-    //    second request waits here until the first one commits, then sees the
-    //    conflict is no longer pending.
     const conflictResult = await client.query<LockedConflict>(
       `SELECT c.id, c.record_id, c.upload_id, u.filename, c.status,
               c.existing_data, c.incoming_data, c.existing_version, c.created_at
@@ -65,7 +60,6 @@ export async function resolveConflict(
     if (!conflict) return { kind: 'not_found' };
     if (conflict.status !== 'pending') return { kind: 'already_resolved', status: conflict.status };
 
-    // 2. Lock the record, so nothing else can change it until we finish.
     const recordResult = await client.query<LockedRecord>(
       `SELECT id, post_id, name, email, body, version
          FROM records WHERE id = $1 FOR UPDATE`,
@@ -73,10 +67,6 @@ export async function resolveConflict(
     );
     const record = recordResult.rows[0];
 
-    // 3. Optimistic locking: has the record changed since this conflict was found?
-    //    (e.g. another conflict on the same record was resolved with "use incoming")
-    //    If so, the "existing" side the user looked at is out of date. Refresh it
-    //    and ask the user to look again, instead of overwriting newer data.
     if (record.version !== conflict.existing_version) {
       const current: RecordData = {
         id: record.id,
@@ -105,7 +95,6 @@ export async function resolveConflict(
       };
     }
 
-    // 4. Apply the choice.
     let saved = record;
     if (keep === 'incoming') {
       const incoming = conflict.incoming_data;
@@ -119,7 +108,6 @@ export async function resolveConflict(
       );
       saved = updated.rows[0];
     }
-    // keep === 'existing': the record stays exactly as it is.
 
     const status: ResolvedStatus = keep === 'incoming' ? 'kept_incoming' : 'kept_existing';
     await client.query(`UPDATE conflicts SET status = $2, resolved_at = now() WHERE id = $1`, [
@@ -143,7 +131,6 @@ export async function resolveConflict(
     };
   });
 
-  // 5. Only after the transaction has committed: tell every open tab.
   if (result.kind === 'resolved') {
     emit('conflict:resolved', { conflictId: result.conflictId, recordId: result.recordId, status: result.status });
     emit('conflicts:changed', {});

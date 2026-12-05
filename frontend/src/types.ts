@@ -1,5 +1,3 @@
-// Mirrors backend/src/events.ts and backend/src/csv/validate.ts. Keep them in sync.
-
 export interface RowError {
   line: number;
   field?: string;
@@ -55,7 +53,6 @@ export interface UploadProgress {
   total: number;
 }
 
-/** One record as stored in the database or as it arrived in a CSV. */
 export interface RecordData {
   id: number;
   postId: number;
@@ -64,14 +61,12 @@ export interface RecordData {
   body: string;
 }
 
-/** The fields compared between the two versions (id is the same on both sides). */
 export const COMPARED_FIELDS = ['postId', 'name', 'email', 'body'] as const;
 export type ComparedField = (typeof COMPARED_FIELDS)[number];
 
 export type ResolvedStatus = 'kept_existing' | 'kept_incoming';
 export type Keep = 'existing' | 'incoming';
 
-/** A pending conflict: the record as it is now vs. what an upload wanted to write. */
 export interface ConflictView {
   conflictId: number;
   recordId: number;

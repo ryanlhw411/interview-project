@@ -5,19 +5,15 @@ import { withTransaction } from '../db';
 import type { Emit, UploadState, UploadStatus } from '../events';
 import { changedFields, type RecordData } from '../records/types';
 
-/** Rows written per transaction. Smaller = smoother progress bar; larger = fewer round trips. */
 export const BATCH_SIZE = 100;
-/** How many validation errors are stored and returned. The full count is always kept. */
 export const MAX_STORED_ERRORS = 200;
 
 export interface AcceptedUpload {
   upload: UploadStatus;
-  /** Resolves when background processing ends (never rejects). Used by tests. */
   done: Promise<void>;
 }
 
 export interface UploadService {
-  /** Parses and validates synchronously (throws CsvFileError), then processes rows in the background. */
   accept(filename: string, content: Buffer): Promise<AcceptedUpload>;
   get(uploadId: number): Promise<UploadStatus | null>;
 }
@@ -25,10 +21,8 @@ export interface UploadService {
 export function createUploadService(pool: Pool, emit: Emit, batchSize = BATCH_SIZE): UploadService {
   return {
     async accept(filename, content) {
-      // 1. File-level problems throw here, before anything touches the database.
       const { valid, errors, invalidRows } = validateRows(parseCsv(content));
 
-      // 2. Record the upload so its progress can be looked up and shown to every tab.
       const upload = await insertUpload(pool, {
         filename,
         totalRows: valid.length + invalidRows,
@@ -37,8 +31,6 @@ export function createUploadService(pool: Pool, emit: Emit, batchSize = BATCH_SI
         errors: errors.slice(0, MAX_STORED_ERRORS),
       });
 
-      // 3. Process in the background so the HTTP response returns right away;
-      //    progress is reported over Socket.IO.
       const done = processUpload(pool, upload.uploadId, valid, emit, batchSize);
       return { upload, done };
     },
@@ -47,13 +39,6 @@ export function createUploadService(pool: Pool, emit: Emit, batchSize = BATCH_SI
   };
 }
 
-/**
- * Writes the valid rows batch by batch. For each row:
- *   - new id                     -> inserted
- *   - existing id, same data     -> unchanged (nothing to do)
- *   - existing id, different data -> a pending conflict is recorded; the stored
- *     record is NOT overwritten until a user chooses which version to keep.
- */
 export async function processUpload(
   pool: Pool,
   uploadId: number,
@@ -61,8 +46,6 @@ export async function processUpload(
   emit: Emit,
   batchSize = BATCH_SIZE,
 ): Promise<void> {
-  // Process in id order. If two uploads overlap, both lock rows in the same
-  // order, which avoids deadlocks between them.
   const sorted = [...rows].sort((a, b) => a.id - b.id);
   let status: UploadState = 'completed';
 
@@ -75,7 +58,6 @@ export async function processUpload(
       emit('upload:progress', { uploadId, processed, total: sorted.length });
     }
   } catch (err) {
-    // Batches already committed stay saved; the upload is marked failed so the UI can say so.
     console.error(`Upload ${uploadId} failed:`, err);
     status = 'failed';
   }
@@ -100,9 +82,6 @@ interface DbRecordRow {
 }
 
 async function processBatch(client: PoolClient, uploadId: number, batch: ValidRow[]) {
-  // 1. Insert every row whose id doesn't exist yet. If another upload is inserting
-  //    the same id at this moment, Postgres makes us wait for it and then skips the row,
-  //    so it's handled below as an existing record instead of failing.
   const inserted = await client.query<{ id: number }>(
     `INSERT INTO records (id, post_id, name, email, body)
      SELECT * FROM unnest($1::int[], $2::int[], $3::text[], $4::text[], $5::text[])
@@ -125,7 +104,6 @@ async function processBatch(client: PoolClient, uploadId: number, batch: ValidRo
   if (existingRows.length > 0) {
     const ids = existingRows.map((r) => r.id);
 
-    // 2. Lock the stored versions so nobody changes them while we compare.
     const current = await client.query<DbRecordRow>(
       `SELECT id, post_id, name, email, body, version
          FROM records WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`,
@@ -133,7 +111,6 @@ async function processBatch(client: PoolClient, uploadId: number, batch: ValidRo
     );
     const currentById = new Map(current.rows.map((r) => [r.id, r]));
 
-    // 3. Find pending conflicts, so re-uploading the same file doesn't create duplicates.
     const pending = await client.query<{ record_id: number; incoming_data: RecordData }>(
       `SELECT record_id, incoming_data FROM conflicts
         WHERE status = 'pending' AND record_id = ANY($1::int[])`,
@@ -164,7 +141,6 @@ async function processBatch(client: PoolClient, uploadId: number, batch: ValidRo
     }
   }
 
-  // 4. Update the counters in the same transaction, so they always match what was written.
   await client.query(
     `UPDATE uploads
         SET processed = processed + $2, inserted = inserted + $3,
@@ -173,8 +149,6 @@ async function processBatch(client: PoolClient, uploadId: number, batch: ValidRo
     [uploadId, batch.length, insertedIds.size, unchanged, conflicts],
   );
 }
-
-// ---- uploads table helpers ----
 
 const UPLOAD_COLUMNS = `id, filename, status, total_rows, valid_rows, processed, inserted,
   unchanged, conflicts, invalid, errors, created_at`;

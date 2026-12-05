@@ -1,10 +1,5 @@
 import { act } from '@testing-library/react';
 
-/**
- * A stand-in for the Socket.IO client in tests. Use it with:
- *   vi.mock('../socket', () => import('../test/fakeSocket'));
- * then call serverSends('event', payload) to simulate the server pushing an event.
- */
 const handlers = new Map<string, Set<(payload: unknown) => void>>();
 
 export const socket = {

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
 vi.mock('./socket', () => import('./test/fakeSocket'));
-// The panels have their own tests; here we only check the status bar.
 vi.mock('./upload/UploadPanel', () => ({ UploadPanel: () => null }));
 vi.mock('./records/RecordsTable', () => ({ RecordsTable: () => null }));
 vi.mock('./conflicts/ConflictPanel', () => ({ ConflictPanel: () => null }));

@@ -7,7 +7,6 @@ import { UploadPanel } from './UploadPanel';
 
 vi.mock('../api', () => ({ uploadCsv: vi.fn(), getUpload: vi.fn() }));
 
-// A fake socket that lets tests deliver server events.
 vi.mock('../socket', () => {
   const handlers = new Map<string, Set<(payload: unknown) => void>>();
   return {

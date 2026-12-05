@@ -6,7 +6,6 @@ import type { RecordData } from './types';
 export interface RecordRow extends RecordData {
   version: number;
   updatedAt: string;
-  /** Conflicts waiting for review on this record (shown as a badge in the list). */
   pendingConflicts: number;
 }
 
@@ -14,7 +13,6 @@ export interface RecordPage {
   items: RecordRow[];
   page: number;
   pageSize: number;
-  /** Number of records matching the search (all records when there is no search). */
   total: number;
   totalPages: number;
   q: string;
@@ -31,17 +29,6 @@ interface DbRow {
   pending_conflicts: number;
 }
 
-/**
- * One page of records, ordered by id, optionally filtered by a search term.
- *
- * Search is case-insensitive "contains" on name, email and body (fast thanks to
- * the trigram indexes in init.sql). If the term is a whole number it also matches
- * id and postId exactly, so typing "42" finds record 42.
- *
- * Paging uses LIMIT/OFFSET: simple, lets the user jump to any page, and fast at
- * this data size. (For millions of rows, keyset paging, "WHERE id > last seen id",
- * would be the next step.)
- */
 export async function listRecords(db: Db, { page, pageSize, q }: ListParams): Promise<RecordPage> {
   const values: unknown[] = [];
   let where = '';
@@ -84,10 +71,6 @@ export async function listRecords(db: Db, { page, pageSize, q }: ListParams): Pr
   };
 }
 
-/**
- * In LIKE patterns, % and _ are wildcards. Escape them (and the escape character
- * itself) so searching for "50%" or "first_name" matches those exact characters.
- */
 export function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }

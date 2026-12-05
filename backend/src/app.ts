@@ -10,7 +10,6 @@ import type { RecordPage } from './records/list';
 import { parseListQuery, type ListParams } from './records/listQuery';
 import type { UploadService } from './uploads/service';
 
-/** Largest CSV accepted. Keep in sync with MAX_UPLOAD_BYTES in the frontend and nginx.conf. */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 export interface RecordsService {
@@ -30,10 +29,6 @@ export interface AppDeps {
   maxUploadBytes?: number;
 }
 
-/**
- * Builds the Express app. Dependencies are passed in (instead of imported)
- * so tests can supply fakes.
- */
 export function createApp({ db, uploads, records, conflicts, maxUploadBytes = MAX_UPLOAD_BYTES }: AppDeps) {
   const app = express();
   app.use(cors());
@@ -48,8 +43,6 @@ export function createApp({ db, uploads, records, conflicts, maxUploadBytes = MA
     }
   });
 
-  // Files are held in memory: the size limit keeps that safe, and having the whole
-  // file lets us validate it completely before writing anything.
   const receiveFile = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: maxUploadBytes, files: 1 },
@@ -75,7 +68,6 @@ export function createApp({ db, uploads, records, conflicts, maxUploadBytes = MA
 
       try {
         const { upload } = await uploads.accept(file.originalname, file.buffer);
-        // 202 Accepted: the file is valid and saving has started; progress comes over Socket.IO.
         res.status(202).json(upload);
       } catch (e) {
         if (e instanceof CsvFileError) return res.status(400).json({ error: e.message });
@@ -96,7 +88,6 @@ export function createApp({ db, uploads, records, conflicts, maxUploadBytes = MA
     }
   });
 
-  // GET /api/records?page=1&pageSize=20&q=search
   app.get('/api/records', async (req, res, next) => {
     const parsed = parseListQuery(req.query as Record<string, unknown>);
     if (!parsed.ok) return res.status(400).json({ error: parsed.error });
@@ -107,7 +98,6 @@ export function createApp({ db, uploads, records, conflicts, maxUploadBytes = MA
     }
   });
 
-  // GET /api/conflicts: every conflict waiting for review, oldest first.
   app.get('/api/conflicts', async (_req, res, next) => {
     try {
       res.json(await conflicts.list());
@@ -116,7 +106,6 @@ export function createApp({ db, uploads, records, conflicts, maxUploadBytes = MA
     }
   });
 
-  // POST /api/conflicts/:id/resolve with body { "keep": "existing" | "incoming" }
   app.post('/api/conflicts/:id/resolve', async (req, res, next) => {
     const id = Number(req.params.id);
     if (!isValidId(id)) {
@@ -152,7 +141,6 @@ export function createApp({ db, uploads, records, conflicts, maxUploadBytes = MA
     }
   });
 
-  // Anything unexpected: log it, and don't leak internals to the client.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     console.error(err);
     res.status(500).json({ error: 'Something went wrong on the server.' });
@@ -165,7 +153,6 @@ function formatMb(bytes: number) {
   return `${Math.round((bytes / 1024 / 1024) * 10) / 10} MB`;
 }
 
-/** Ids are Postgres integers: whole numbers from 1 up to MAX_INT. Bigger numbers would make the query fail. */
 function isValidId(id: number) {
   return Number.isInteger(id) && id >= 1 && id <= MAX_INT;
 }

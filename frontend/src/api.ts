@@ -20,11 +20,6 @@ export async function getHealth(): Promise<Health> {
   return res.json();
 }
 
-/**
- * Uploads a CSV. Uses XMLHttpRequest instead of fetch because fetch can't
- * report upload progress. `onProgress` receives a fraction from 0 to 1.
- * Resolves with the upload status once the server has accepted the file (HTTP 202).
- */
 export function uploadCsv(file: File, onProgress: (fraction: number) => void): Promise<UploadStatus> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -39,7 +34,6 @@ export function uploadCsv(file: File, onProgress: (fraction: number) => void): P
       try {
         body = JSON.parse(xhr.responseText);
       } catch {
-        // Non-JSON response (e.g. a proxy error page); handled below.
       }
       if (xhr.status === 202) {
         resolve(body as UploadStatus);
@@ -57,10 +51,6 @@ export function uploadCsv(file: File, onProgress: (fraction: number) => void): P
   });
 }
 
-/**
- * Loads one page of records. `signal` lets the caller cancel the request when
- * the user has already moved on (typed more, changed page).
- */
 export async function listRecords(params: ListParams, signal?: AbortSignal): Promise<RecordPage> {
   const query = new URLSearchParams({
     page: String(params.page),
@@ -88,11 +78,6 @@ export async function listConflicts(): Promise<ConflictList> {
   return res.json();
 }
 
-/**
- * Every answer the server can give to "resolve this conflict".
- * The 404 and 409 answers are normal situations when several tabs are open,
- * so they are returned as results instead of thrown as errors.
- */
 export type ResolveOutcome =
   | { kind: 'resolved'; conflictId: number; recordId: number; status: ResolvedStatus; record: RecordData & { version: number } }
   | { kind: 'already_resolved'; status: ResolvedStatus; message: string }

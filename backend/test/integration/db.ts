@@ -2,14 +2,9 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Client, Pool } from 'pg';
 
-/**
- * Integration tests use their own database (app_test) on the same Postgres server,
- * so they never touch the data you see in the app.
- */
 export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgres://app:app@localhost:5432/app_test';
 
-/** Creates the test database if needed and rebuilds the schema from db/init.sql. */
 export async function createTestPool(): Promise<Pool> {
   const url = new URL(TEST_DATABASE_URL);
   const dbName = url.pathname.slice(1);

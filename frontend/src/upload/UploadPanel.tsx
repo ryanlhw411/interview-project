@@ -4,7 +4,6 @@ import { socket } from '../socket';
 import type { UploadProgress, UploadStatus } from '../types';
 import { checkFile } from './checkFile';
 
-/** What the panel is showing. Each phase has exactly the data it needs. */
 type Phase =
   | { kind: 'idle' }
   | { kind: 'uploading'; percent: number }
@@ -16,8 +15,6 @@ export function UploadPanel() {
   const [file, setFile] = useState<File | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const inputRef = useRef<HTMLInputElement>(null);
-  // The upload this tab started. Socket events are broadcast to every tab,
-  // so we ignore events about other tabs' uploads.
   const activeId = useRef<number | null>(null);
 
   useEffect(() => {
@@ -63,15 +60,12 @@ export function UploadPanel() {
     activeId.current = accepted.uploadId;
     setPhase({ kind: 'processing', upload: accepted, processed: accepted.processed });
 
-    // Small files can finish before this tab even receives the HTTP response,
-    // so the "finished" event may already have been missed. Ask once to catch up.
     try {
       const latest = await getUpload(accepted.uploadId);
       if (latest.status !== 'processing') {
         setPhase((prev) => (prev.kind === 'finished' ? prev : { kind: 'finished', upload: latest }));
       }
     } catch {
-      // Not fatal: the socket event will still arrive.
     }
   }
 

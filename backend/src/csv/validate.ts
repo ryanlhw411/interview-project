@@ -2,7 +2,6 @@ import { z } from 'zod';
 import type { RecordData } from '../records/types';
 import { EXPECTED_COLUMNS, type Column, type RawRow } from './parse';
 
-/** Largest value a Postgres INTEGER column can hold. */
 export const MAX_INT = 2_147_483_647;
 
 export interface RowError {
@@ -17,9 +16,7 @@ export interface ValidRow extends RecordData {
 
 export interface ValidationResult {
   valid: ValidRow[];
-  /** Every problem found (a row can have several). */
   errors: RowError[];
-  /** Number of rows rejected (each counted once, however many problems it had). */
   invalidRows: number;
 }
 
@@ -62,11 +59,6 @@ const rowSchema = z.object({
   body: text('body', 10_000),
 });
 
-/**
- * Validates every row and splits them into valid rows and errors.
- * Invalid rows are skipped rather than failing the whole upload, so one typo
- * doesn't block hundreds of good rows; the user sees exactly which lines were skipped.
- */
 export function validateRows(rows: RawRow[]): ValidationResult {
   const valid: ValidRow[] = [];
   const errors: RowError[] = [];
@@ -85,7 +77,6 @@ export function validateRows(rows: RawRow[]): ValidationResult {
 
     const result = rowSchema.safeParse(row.values);
     if (!result.success) {
-      // Report at most one problem per field to keep messages readable.
       const seen = new Set<string>();
       for (const issue of result.error.issues) {
         const field = issue.path[0] as Column;
@@ -97,8 +88,6 @@ export function validateRows(rows: RawRow[]): ValidationResult {
       continue;
     }
 
-    // The same id twice in one file is ambiguous (which one is right?), so the
-    // first occurrence wins and later ones are reported.
     const firstLine = firstLineById.get(result.data.id);
     if (firstLine !== undefined) {
       errors.push({
