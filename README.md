@@ -67,8 +67,10 @@ cd frontend && npm test
 | POST | `/api/uploads` | Multipart form with the CSV in field `file`. `202` + upload status when accepted; `400` unusable file (empty, bad header, not CSV), `413` too large (>10 MB), `415` not `.csv` |
 | GET | `/api/uploads/:id` | Current status and counts of an upload |
 | GET | `/api/records?page=1&pageSize=20&q=` | One page of records in id order. `pageSize` 1–100 (default 20). `q` searches name, email and body (case-insensitive, partial match), and id/postId when it's a number. Returns `items`, `page`, `pageSize`, `total`, `totalPages`. `400` for invalid parameters. |
+| GET | `/api/conflicts` | Every pending conflict, oldest first: both versions, the upload's filename, `changedFields`, and `existingVersion` / `currentVersion` |
+| POST | `/api/conflicts/:id/resolve` | Body `{ "keep": "existing" \| "incoming" }`. `200` + the saved record; `400` bad id or `keep`; `404` unknown conflict; `409` with `code: "already_resolved"` (someone else chose first) or `code: "stale"` (record changed since; response has the refreshed comparison) |
 
-Socket.IO events (server → all browsers): `upload:progress`, `upload:finished`, `records:changed`, `conflicts:changed`, `clients:count`.
+Socket.IO events (server → all browsers): `upload:progress`, `upload:finished`, `records:changed`, `conflicts:changed`, `conflict:resolved`, `clients:count`.
 
 ## Project structure
 
@@ -84,12 +86,15 @@ backend/
   src/records/types.ts     Record type + field comparison
   src/records/listQuery.ts Validates ?page=&pageSize=&q=
   src/records/list.ts      Paged + searched records query
+  src/conflicts/list.ts    Pending conflicts query
+  src/conflicts/resolve.ts Resolves one conflict (locking + version check)
   src/events.ts            Socket.IO event types
   test/                    Unit + API tests;  test/integration/  real-Postgres tests
 frontend/
   src/App.tsx              Root component
   src/upload/              Upload panel (progress, summary, error table) + client-side checks
   src/records/             Records table (search, paging, live refresh, highlighting)
+  src/conflicts/           Conflict panel (side-by-side comparison, keep current / use incoming)
   src/api.ts               HTTP helpers (XHR for upload progress)
   src/socket.ts            Socket.IO client
   nginx.conf               Serves the built app and proxies /api + /socket.io to the backend
@@ -137,6 +142,34 @@ docker-compose.yml
 **Live updates.** When any tab's upload adds records or creates conflicts, every open tab reloads the page it's viewing (keeping its page and search). Records with pending conflicts get a badge. If the current page no longer exists, the table moves to the last page.
 
 **Line breaks in the sample data.** Bodies contain the two characters `\n`. They're stored exactly as uploaded and only shown as line breaks in the table.
+
+### Conflict resolution and real-time collaboration
+
+**What counts as a conflict.** The CSV `id` is the unique identifier. When an upload contains an id that already exists with *different* data, the stored record is left alone and a *pending conflict* is saved with both versions: a snapshot of the record at that moment (plus its `version`) and the incoming row. A person decides which one wins; the app never guesses. Identical rows are not conflicts.
+
+**Why a person chooses, rather than "last upload wins".** Silently overwriting would lose data whenever two people upload different versions at the same time, and nobody would notice. Keeping both and asking makes every overwrite a deliberate decision.
+
+**Seeing it live.** Every change is broadcast over Socket.IO, and every tab reacts without a refresh:
+- When an upload creates conflicts, all tabs reload the conflict list (`conflicts:changed`) and the records table shows a *conflict* badge on affected records.
+- When someone resolves a conflict, all tabs remove it (`conflict:resolved`) and say "another session chose the incoming / current version". The tab that clicked shows its own confirmation instead.
+- After a reconnect, tabs reload in case they missed events.
+- Each conflict shows the two versions side by side, with the fields that differ marked and coloured (current in red, incoming in green).
+
+**Choosing a version** (`POST /api/conflicts/:id/resolve`). *Keep current* leaves the record unchanged. *Use incoming* writes the incoming values and increases the record's `version`. Either way the conflict is marked `kept_existing` or `kept_incoming` with the time it was resolved, so there is a history of decisions.
+
+**Two people choosing at the same time.** All the work happens in one transaction that starts by locking the conflict row (`SELECT … FOR UPDATE`). If two tabs click at the same moment, Postgres makes the second wait until the first has committed; the second then sees the conflict is no longer pending and gets `409 already_resolved`, and its tab says "another session already resolved this… your choice was not applied". Exactly one choice is applied, never both. The conflict is always locked before its record, so two requests can't deadlock each other.
+
+**The record changed since the conflict was found (stale).** Example: tabs A and B both upload a different change to record 5, giving two conflicts. Someone chooses A's version, so record 5 is now A's data. If B's conflict were then resolved with "use incoming" based on the old snapshot, A's change would be overwritten by someone who never saw it. To prevent this, resolving uses **optimistic locking**: it compares the record's current `version` with the version saved on the conflict. If they differ, nothing is written; the conflict's snapshot is updated to the current data, the API answers `409 stale` with the refreshed comparison, and the user chooses again knowing what they are replacing. The panel also warns in advance when it can see the versions differ.
+
+**Why optimistic locking here.** A conflict may sit on screen for minutes before someone decides, and holding a database lock that long would block everyone else. Instead the row is only locked for the few milliseconds of the resolve transaction, and the `version` check catches anything that changed in between.
+
+**Events are sent after commit.** Tabs are only told about a change once it is saved, so they never show something that was then rolled back.
+
+**Safety in the browser too.** Buttons are disabled while a choice is being saved (one click = one request), and only the newest conflict-list response is used, so a slow old response can't bring back a resolved conflict.
+
+**The database enforces the rules as well.** `CHECK` constraints allow only the known status values for uploads and conflicts, require `resolved_at` to be set exactly when a conflict is no longer pending, and keep `version` at 1 or more. Even a bug in the code can't save an impossible state.
+
+**Tested.** Integration tests against real Postgres cover: two and eight simultaneous clicks on one conflict (exactly one wins), the stale case and choosing again after the refresh, two tabs resolving different conflicts on the same record at once (no lost update), and two conflicting uploads of the same record. Frontend tests cover every server answer, live updates from other tabs, and double clicks.
 
 ### Robustness
 

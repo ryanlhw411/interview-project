@@ -167,8 +167,8 @@ describe('listRecords (real Postgres)', () => {
     const uploadId = rows[0].id;
     const conflict = (recordId: number, status: string) =>
       pool.query(
-        `INSERT INTO conflicts (record_id, upload_id, existing_data, existing_version, incoming_data, status)
-         VALUES ($1, $2, '{}', 1, '{}', $3)`,
+        `INSERT INTO conflicts (record_id, upload_id, existing_data, existing_version, incoming_data, status, resolved_at)
+         VALUES ($1, $2, '{}', 1, '{}', $3, CASE WHEN $3 = 'pending' THEN NULL ELSE now() END)`,
         [recordId, uploadId, status],
       );
     await conflict(1, 'pending');

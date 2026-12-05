@@ -265,3 +265,18 @@ describe('two conflicting uploads of the same record (the demo scenario)', () =>
     expect((await storedRecord(3)).version).toBe(2);
   });
 });
+
+describe('database rules (CHECK constraints)', () => {
+  it('rejects a status that is not one of the allowed values', async () => {
+    await upload([record(3, { name: 'changed' })], 'tab-b.csv');
+    await expect(pool.query(`UPDATE conflicts SET status = 'deleted'`)).rejects.toThrow(/check constraint/);
+    await expect(pool.query(`UPDATE uploads SET status = 'done'`)).rejects.toThrow(/check constraint/);
+  });
+
+  it('keeps resolved_at in step with the status', async () => {
+    await upload([record(3, { name: 'changed' })], 'tab-b.csv');
+    // Resolved without a time, or pending with a time: both refused.
+    await expect(pool.query(`UPDATE conflicts SET status = 'kept_existing'`)).rejects.toThrow(/conflicts_resolved_at_matches_status/);
+    await expect(pool.query(`UPDATE conflicts SET resolved_at = now()`)).rejects.toThrow(/conflicts_resolved_at_matches_status/);
+  });
+});

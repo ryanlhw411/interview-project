@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS records (
   name        TEXT    NOT NULL,
   email       TEXT    NOT NULL,
   body        TEXT    NOT NULL,
-  version     INTEGER NOT NULL DEFAULT 1,   -- bumped on every change (optimistic locking)
+  version     INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1), -- bumped on every change (optimistic locking)
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -24,7 +24,8 @@ CREATE INDEX IF NOT EXISTS records_body_trgm  ON records USING gin (body  gin_tr
 CREATE TABLE IF NOT EXISTS uploads (
   id          SERIAL PRIMARY KEY,
   filename    TEXT NOT NULL,
-  status      TEXT NOT NULL DEFAULT 'processing', -- processing | completed | failed
+  status      TEXT NOT NULL DEFAULT 'processing'
+              CHECK (status IN ('processing', 'completed', 'failed')),
   total_rows  INTEGER NOT NULL DEFAULT 0,  -- data rows in the file (valid + invalid)
   valid_rows  INTEGER NOT NULL DEFAULT 0,  -- rows that passed validation and will be processed
   processed   INTEGER NOT NULL DEFAULT 0,  -- valid rows processed so far (drives the progress bar)
@@ -46,9 +47,13 @@ CREATE TABLE IF NOT EXISTS conflicts (
   existing_data    JSONB   NOT NULL,   -- snapshot of the record when the conflict was detected
   existing_version INTEGER NOT NULL,   -- record.version at detection time
   incoming_data    JSONB   NOT NULL,
-  status           TEXT    NOT NULL DEFAULT 'pending', -- pending | kept_existing | kept_incoming
+  status           TEXT    NOT NULL DEFAULT 'pending'
+                   CHECK (status IN ('pending', 'kept_existing', 'kept_incoming')),
   resolved_at      TIMESTAMPTZ,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- A conflict has a resolved time exactly when it is no longer pending.
+  CONSTRAINT conflicts_resolved_at_matches_status
+    CHECK ((status = 'pending') = (resolved_at IS NULL))
 );
 
 CREATE INDEX IF NOT EXISTS conflicts_pending ON conflicts (status) WHERE status = 'pending';
