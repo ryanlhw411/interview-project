@@ -26,6 +26,25 @@ because Postgres only runs that file when the database is first created:
 docker compose down -v
 ```
 
+## Demo: two tabs, conflicting uploads
+
+[`sample/demo-tab-a.csv`](sample/demo-tab-a.csv) and [`sample/demo-tab-b.csv`](sample/demo-tab-b.csv) are small files made from the sample data that clash on purpose:
+
+| Record | Tab A file | Tab B file |
+|---|---|---|
+| 1 | name edited | — |
+| 2 | unchanged | — |
+| 3 | name edited | name edited **differently** |
+| 4 | — | name edited |
+| 5 | — | unchanged |
+| 501 (new) | new record | a **different** new record with the same id |
+
+1. Open http://localhost:8080 in two tabs side by side and upload `sample/data.csv` in one (500 records appear in both).
+2. Choose `demo-tab-a.csv` in tab A and `demo-tab-b.csv` in tab B, then click Upload in both quickly.
+3. Both tabs show 5 conflicts without refreshing: records 1, 3 (twice: once from each file), 4, and 501. Whichever upload saved record 501 first inserted it; the other became a conflict.
+4. Click *Use incoming* on record 1 in tab A: tab B removes it and says another session chose the incoming version.
+5. Click *Use incoming* on record 3 from `demo-tab-a.csv` in tab A. In tab B, record 3 from `demo-tab-b.csv` now warns that the record changed. Click *Use incoming* there: nothing is overwritten. The card refreshes to show tab A's version as *Current* and asks you to choose again.
+
 ## Local development
 
 Requires Node.js 20+.
